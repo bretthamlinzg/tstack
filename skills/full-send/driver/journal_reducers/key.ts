@@ -205,7 +205,8 @@ export const KEY_AND_CHECK_REDUCERS: EventReducerTable<KeyAndCheckEventType> = {
       omitUndefined({
         attempt,
         headSha,
-        passed,
+        passed: passed && p.blocked !== true,
+        blocked: p.blocked === true ? true : undefined,
         commands: readStringArray(p.commands) ?? [],
         summary,
         failureReason: readString(p.failureReason),

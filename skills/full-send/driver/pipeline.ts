@@ -1492,6 +1492,20 @@ function buildFreshFixThreadContext(ctx: PipelineFixContext, worktreePath?: stri
   return lines;
 }
 
+function proofBlock(stdout: string): string | undefined {
+  const text = stdout.trimStart();
+  if (!text.startsWith("{")) return undefined;
+  try {
+    const report: unknown = JSON.parse(text);
+    if (isRecord(report) && (report.blocked === true || report.status === "BLOCKED")) {
+      return readTrimmed(report.reason)?.slice(0, 400) ?? "The proof command returned BLOCKED.";
+    }
+  } catch {
+    // Plain shell commands can print arbitrary build logs.
+  }
+  return undefined;
+}
+
 function defaultProofRunner(ctx: ProofContext): ProofOutput {
   let cmds = [...ctx.commands];
   if (cmds.length === 0) {
@@ -1516,6 +1530,12 @@ function defaultProofRunner(ctx: ProofContext): ProofOutput {
   try {
     for (const cmd of cmds) {
       const proc = Bun.spawnSync(["sh", "-c", cmd], { cwd: checkout.checkoutDir, stdout: "pipe", stderr: "pipe" });
+      const unavailable = proc.signalCode || proc.exitCode === 126 || proc.exitCode === 127
+        ? `Proof command unavailable (${proc.signalCode ?? "exit " + proc.exitCode}).`
+        : proofBlock(proc.stdout.toString("utf8"));
+      if (unavailable) {
+        return { passed: false, blocked: true, commands: cmds, summary: unavailable };
+      }
       if (proc.exitCode !== 0) {
         const detail = (proc.stderr.toString("utf8") || proc.stdout.toString("utf8")).trim().slice(0, 400);
         return {

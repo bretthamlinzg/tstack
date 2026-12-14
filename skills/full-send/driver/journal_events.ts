@@ -566,6 +566,7 @@ export interface ProofRecordedPayload {
   readonly attempt: number;
   readonly headSha: string;
   readonly passed: boolean;
+  readonly blocked?: boolean;
   readonly commands: ReadonlyArray<string>;
   readonly summary: string;
   readonly failureReason?: string;
