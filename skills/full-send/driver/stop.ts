@@ -58,6 +58,7 @@ export const STOP_TABLE = {
   // Resumes either way: with the harness turned on, or with an --answer that re-asks the harness writer.
   refactor_unverifiable: { resume: "auto", transient: false },
   proof_command_required: { resume: "proof_cfg", grantMinExtraRound: true },
+  proof_runner_unavailable: { resume: "auto", transient: false },
   sweep_adapter_required: { resume: "sweep_cfg", grantMinExtraRound: true },
   proof_fix_limit_reached: LIMIT,
   grade_fix_limit_reached: LIMIT,

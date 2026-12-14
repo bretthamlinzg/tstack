@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { assembleBrief, buildOwnerClarificationsSection, writeRunnerProtocolFrame, writeSharedContractBrief } from "../brief.ts";
 import { runChecker } from "../checker.ts";
 import { checkHarnessOnHead, harnessEnabled, ruleHarnessVariantsWithArbiter } from "../harness.ts";
-import { type CheckLoopHost, type CheckRunOutcome, defineVerificationCheck, runVerificationCheck } from "../check_loop.ts";
+import { type CheckLoopHost, type CheckRunOutcome, checkPosition, defineVerificationCheck, runVerificationCheck } from "../check_loop.ts";
 import { assertCommitLockedGradeResult, describeOracleCopyDetected, describePublicFixtureMismatches, formatEffectiveRunnerCommand, GradeOracleDisagreementError, type Grader, type GradeRequest, type GradeResult, KeytoolGrader, mergeRawCasesWithPython, NonFiniteNumberError, type OracleDisagreementReport, type OracleSpec, oracleFileExtensions, verifyRunnerShimOnCommit } from "../grader.ts";
 import { applyCategoryGeneralRulePolicy, computeCategoryStateBeforeSeq, effectiveAssignment, type IntegrityRunRecord, parseJournalFile, replayJournal, sha256Bytes } from "../journal.ts";
 import type { LockFile } from "../lock.ts";
@@ -230,9 +230,16 @@ export async function runVerificationCycle(
           runId, runDir: runPaths.runDir, repoRoot, baseSha, headSha: sha, attempt, commands: effectiveProofCommands,
         });
         append("proof_recorded", "proof", `${runId}:proof:${attempt}`, {
-          attempt, headSha: sha, passed: proofOut.passed, commands: proofOut.commands, summary: proofOut.summary,
+          attempt, headSha: sha, passed: proofOut.passed && !proofOut.blocked,
+          ...(proofOut.blocked ? { blocked: true } : {}),
+          commands: proofOut.commands, summary: proofOut.summary,
           failureReason: proofOut.failureReason || undefined,
         });
+        if (proofOut.blocked) {
+          return stopCycle("proof", "proof_runner_unavailable",
+            `Proof blocked on ${sha.slice(0, 12)}. ${proofOut.summary} Restore the test environment before resuming. No product fix was requested.`,
+            { headSha: sha });
+        }
         if (!proofOut.passed) {
           if (proofOut.needsConfig) {
             return stopCycle(
@@ -241,7 +248,7 @@ export async function runVerificationCycle(
               { headSha: sha },
             );
           }
-          const failedCount = replayJournal(runPaths.journalPath).state.proofs.filter((p) => !p.passed).length;
+          const { failedCount } = checkPosition(replayJournal(runPaths.journalPath).state, "proof", sha);
           return {
             kind: "failed",
             failure: {

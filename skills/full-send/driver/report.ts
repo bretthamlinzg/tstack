@@ -311,7 +311,7 @@ export function formatRunReportMarkdown(report: JournalRunReport): string {
   const latestProof = report.stages.proofs.at(-1);
   if (latestProof) {
     lines.push(
-      `- **Proof:** ${latestProof.passed ? "PASS" : "FAIL"} (${report.stages.proofs.length} run(s); latest on \`${latestProof.headSha.slice(0, 12)}\`: ${latestProof.summary})`,
+      `- **Proof:** ${latestProof.blocked ? "BLOCKED" : latestProof.passed ? "PASS" : "FAIL"} (${report.stages.proofs.length} run(s); latest on \`${latestProof.headSha.slice(0, 12)}\`: ${latestProof.summary})`,
     );
   }
   const latestGrade = report.stages.grades.at(-1);

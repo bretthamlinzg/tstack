@@ -159,6 +159,25 @@ describe("P1 provisioning primitives, typed shim checks, and base checkout", () 
     });
   });
 
+  test("a successful PATH fallback does not count as running the pinned Node", async () => {
+    const result = await evaluate_case("unit", {
+      op: "prepared",
+      runtime: "node",
+      layout: "none",
+      shimMode: "echo",
+      fixtureInputs: [{ n: 42 }],
+    });
+    expect(result).toEqual({
+      ok: true,
+      kind: null,
+      values: [{ n: 42 }],
+      installCalls: 0,
+      directoryExists: true,
+      shimSawPreparedEnv: true,
+      ranPinnedNode: false,
+    });
+  });
+
   test("ensureProvisionedBaseCheckout reuse, rebuild triggers, failure cleanup, and non-starter no-op", async () => {
     const [starterLifecycle, nonStarter] = await Promise.all([
       evaluate_case("unit", {

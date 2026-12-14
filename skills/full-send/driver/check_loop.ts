@@ -83,7 +83,13 @@ type CheckRow<S extends VerifyCheckStage> = {
 };
 
 const CHECK_ROWS: { readonly [S in VerifyCheckStage]: CheckRow<S> } = {
-  proof: { records: (s) => s.proofs, passed: (r) => r.passed, failed: (r) => !r.passed, fixable: (r) => !r.passed && r.commands.length > 0, resumeRequestsFix: (r) => !r.proofCommands },
+  proof: {
+    records: (s) => s.proofs,
+    passed: (r) => r.passed && !r.blocked,
+    failed: (r) => !r.passed && !r.blocked,
+    fixable: (r) => !r.passed && !r.blocked && r.commands.length > 0,
+    resumeRequestsFix: (r) => !r.proofCommands,
+  },
   grade: { records: (s) => s.grades, passed: (r) => r.status === "passed" || r.status === "skipped_no_contract", failed: (r) => r.status === "failed", fixable: (r) => r.status === "failed", resumeRequestsFix: (r) => !r.legacyGradeConfig },
   sweep: { records: (s) => s.sweeps, passed: (r) => r.status === "passed" || r.status === "skipped", failed: (r) => r.status === "failed", fixable: (r) => r.status === "failed", resumeRequestsFix: (r) => !r.sweepConfig },
   integrity: { records: (s) => s.integrityRuns, passed: (r) => r.status === "clean" || r.status === "passed", failed: (r) => r.status === "changes_required", fixable: (r) => r.status === "changes_required", resumeRequestsFix: () => true },

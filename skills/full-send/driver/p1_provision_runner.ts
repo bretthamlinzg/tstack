@@ -224,10 +224,8 @@ function buildFixture(opts: {
     "utf8",
   );
 
-  writeExecutable(
-    pinnedNodePath,
-    `#!/bin/sh\necho ran >> ${JSON.stringify(pinnedNodeLogPath)}\nexec ${JSON.stringify(REAL_NODE)} "$@"\n`,
-  );
+  mkdirSync(pinnedNodeDir, { recursive: true, mode: 0o700 });
+  symlinkSync(REAL_NODE, pinnedNodePath);
   writeExecutable(
     decoyNodePath,
     `#!/bin/sh\necho ran >> ${JSON.stringify(decoyNodeLogPath)}\nexec ${JSON.stringify(REAL_NODE)} "$@"\n`,
@@ -309,6 +307,7 @@ function buildFixture(opts: {
   // Shims for bun, node, python3, plus extensionless shims, tree, and symlink for static checks.
   const jsShimBody = [
     'import { appendFileSync, readFileSync } from "node:fs";',
+    `if (process.argv0 === ${JSON.stringify(pinnedNodePath)}) appendFileSync(${JSON.stringify(pinnedNodeLogPath)}, "ran\\n");`,
     `const ENV_LOG = ${JSON.stringify(shimEnvLogPath)};`,
     `const MODE_PATH = ${JSON.stringify(shimModePath)};`,
     `const PIDS_LOG = ${JSON.stringify(probePidsLogPath)};`,
@@ -774,7 +773,7 @@ export async function evaluate_case(_layer: string, input: ProvisioningCase): Pr
 
       const resultToolsDir = res.ok ? normPath(res.env.BSTACK_TOOLS_DIR, fx.runDir) : null;
       const nodePathIsPinned =
-        res.ok && typeof res.nodePath === "string" && realOrResolved(res.nodePath) === realOrResolved(fx.pinnedNodePath);
+        res.ok && typeof res.nodePath === "string" && res.nodePath === fx.pinnedNodePath;
       const firstPathEntry = res.ok && typeof res.env.PATH === "string" ? res.env.PATH.split(delimiter)[0] : "";
       const pathStartsWithPinnedNodeDir =
         res.ok && Boolean(firstPathEntry) && realOrResolved(firstPathEntry) === realOrResolved(dirname(fx.pinnedNodePath));
@@ -981,7 +980,7 @@ export async function evaluate_case(_layer: string, input: ProvisioningCase): Pr
             res.ok &&
             res.applicable &&
             typeof res.nodePath === "string" &&
-            realOrResolved(res.nodePath) === realOrResolved(fx.pinnedNodePath) &&
+            res.nodePath === fx.pinnedNodePath &&
             Boolean(firstPath) &&
             realOrResolved(firstPath) === realOrResolved(dirname(fx.pinnedNodePath));
 
